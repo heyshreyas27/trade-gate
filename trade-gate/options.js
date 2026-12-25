@@ -161,19 +161,18 @@ const COLS = ["date", "time", "button", "site", "mode", "rules"];
 function renderLog() {
   chrome.storage.local.get({ log: [], skipped: {}, removed: {} }, ({ log, skipped, removed }) => {
     const d = today();
-    const last = tradeGateRemovable(log, removed);
-    $("undoBox").style.display = last ? "block" : "none";
-    if (last) {
-      $("undoText").textContent = "Last trade: " + tradeGateDescribe(last);
-      $("undoHint").textContent = `If the order failed or was rejected, remove it so it doesn't count. Within ${TRADE_GATE_REMOVE_MINUTES} min · ${tradeGateRemovalsLeft(removed)} left today.`;
-    }
+    const left = tradeGateRemovalsLeft(removed);
+    const anyToday = log.some((t) => t.date === d);
+    $("removeNote").textContent = !anyToday ? "" : left > 0
+      ? `Order failed or was rejected? Use "Didn't go through" on today's trade so it doesn't count. ${left} removal(s) left today.`
+      : `You've used today's ${TRADE_GATE_REMOVALS_PER_DAY} removals. They reset tomorrow.`;
     $("sTaken").textContent = log.filter((x) => x.date === d).length;
     $("sSkipped").textContent = skipped[d] || 0;
     $("sAll").textContent = Object.values(skipped).reduce((a, b) => a + b, 0);
     const tbody = $("log");
     tbody.innerHTML = "";
     $("empty").style.display = log.length ? "none" : "block";
-    log.slice().reverse().slice(0, 100).forEach((r) => {
+    log.map((r, index) => ({ r, index })).reverse().slice(0, 100).forEach(({ r, index }) => {
       const tr = document.createElement("tr");
       const side = /^(BUY|LONG)/.test(r.button) ? "buy" : /^(SELL|SHORT)/.test(r.button) ? "sell" : "";
       [r.date, r.time, null, r.site, r.mode || "full"].forEach((v, i) => {
@@ -186,6 +185,18 @@ function renderLog() {
         } else td.textContent = v ?? "";
         tr.appendChild(td);
       });
+      const act = document.createElement("td");
+      if (r.date === d && left > 0) {
+        const b = document.createElement("button");
+        b.className = "ghost";
+        b.textContent = "Didn't go through";
+        b.onclick = () => {
+          if (!confirm(`Remove ${tradeGateDescribe(r)}? It will no longer count toward today's limit. ${left - 1} removal(s) will be left today.`)) return;
+          tradeGateRemoveAt(index, (ok) => { toast(ok ? "Trade removed" : "Can't remove it"); renderLog(); });
+        };
+        act.appendChild(b);
+      }
+      tr.appendChild(act);
       tbody.appendChild(tr);
     });
   });
@@ -209,7 +220,3 @@ $("clear").onclick = () => {
   chrome.storage.local.set({ log: [], skipped: {}, removed: {} }, () => { renderLog(); toast("Log cleared"); });
 };
 
-$("undoBtn").onclick = () => {
-  if (!confirm("Remove your last trade? It will no longer count toward today's limit.")) return;
-  tradeGateRemoveLast((ok) => { toast(ok ? "Trade removed" : "Can't remove it anymore"); renderLog(); });
-};

@@ -85,7 +85,10 @@ class Prefs(ctx: Context) {
         return null
     }
 
-    companion object { const val MAX_LIMIT = 10 }
+    companion object {
+        const val MAX_LIMIT = 10
+        const val REMOVALS_PER_DAY = 3
+    }
 
     var packages: Set<String>
         get() = sp.getStringSet("packages", null)?.toSet() ?: emptySet()
@@ -123,29 +126,27 @@ class Prefs(ctx: Context) {
         sp.edit().putString("log", keep.toString()).apply()
     }
 
-    // ---------- removing a trade that didn't go through ----------
-    // Trade Gate can't see whether the broker accepted an order, so the user may remove their
-    // latest trade: only within 10 minutes of confirming it, and at most 2 times a day.
+    // ---------- removing trades that didn't go through ----------
+    // Trade Gate can't see whether the broker accepted an order, so any of today's trades can be
+    // removed: at most REMOVALS_PER_DAY times a day. Past days are never changed.
 
-    val removalsLeftToday: Int get() = 2 - sp.getInt("removed_" + today(), 0)
+    val removalsLeftToday: Int get() = REMOVALS_PER_DAY - sp.getInt("removed_" + today(), 0)
 
-    /** The latest trade, if it can still be removed. */
-    fun removableTrade(): JSONObject? {
-        if (removalsLeftToday <= 0) return null
-        val l = log()
-        if (l.length() == 0) return null
-        val last = l.optJSONObject(l.length() - 1) ?: return null
-        if (last.optString("date") != today()) return null
-        val ts = last.optLong("ts", 0L)
-        if (ts == 0L || System.currentTimeMillis() - ts > 10 * 60 * 1000L) return null
-        return last
+    /** Today's trades with their position in the log, oldest first. */
+    fun todayTrades(): List<Pair<Int, JSONObject>> {
+        val l = log(); val d = today()
+        return (0 until l.length()).mapNotNull { i ->
+            l.optJSONObject(i)?.takeIf { it.optString("date") == d }?.let { i to it }
+        }
     }
 
-    fun removeLastTrade(): Boolean {
-        if (removableTrade() == null) return false
+    fun removeTradeAt(index: Int): Boolean {
+        if (removalsLeftToday <= 0) return false
         val l = log()
+        val t = l.optJSONObject(index) ?: return false
+        if (t.optString("date") != today()) return false
         val keep = JSONArray()
-        for (i in 0 until l.length() - 1) keep.put(l.get(i))
+        for (i in 0 until l.length()) if (i != index) keep.put(l.get(i))
         sp.edit().putString("log", keep.toString())
             .putInt("removed_" + today(), sp.getInt("removed_" + today(), 0) + 1).apply()
         return true

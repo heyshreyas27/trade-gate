@@ -226,8 +226,9 @@
       wrap.addEventListener(t, (e) => e.stopPropagation())
     );
 
-    // A failed order shouldn't lock the user out (latest trade, within 10 min, 2 a day).
-    const removable = tradeGateRemovable(log, removed);
+    // A failed order shouldn't lock the user out: any of today's trades can be removed (3 a day).
+    const removalsLeft = tradeGateRemovalsLeft(removed);
+    const todays = tradeGateTodayTrades(log).slice(0, 6);
 
     // ---- daily limit reached ----
     if (max > 0 && tradesToday >= max) {
@@ -236,13 +237,16 @@
         <h2 class="title" id="tg-t">Daily limit reached</h2>
         <p>You've taken ${tradesToday} of ${max} trades today. The best trade now is no trade.</p>
         <button class="go" id="close"><span>Close</span></button>
-        ${removable ? `<button class="skip" id="undo">Last trade didn't go through? Remove it</button>
-        <div class="hint">${esc(tradeGateDescribe(removable))} · ${tradeGateRemovalsLeft(removed)} removal(s) left today</div>` : ""}
+        ${removalsLeft > 0 && todays.length ? `<p style="margin:18px 0 6px">A trade didn't go through? Remove it:</p>
+        ${todays.map((x) => `<button class="skip undo" data-i="${x.index}" style="margin-top:4px;background:var(--card);text-align:left">
+          ${esc(tradeGateDescribe(x.t))} <span style="float:right;color:var(--accent);font-weight:600">Remove</span></button>`).join("")}
+        <div class="hint">${removalsLeft} removal(s) left today</div>` : ""}
         </div></div>`;
       const b = root.getElementById("close");
       b.onclick = skip;
-      const u = root.getElementById("undo");
-      if (u) u.onclick = () => tradeGateRemoveLast((ok) => { close(); if (ok) openGate(trigger); });
+      wrap.querySelectorAll(".undo").forEach((u) => {
+        u.onclick = () => tradeGateRemoveAt(Number(u.dataset.i), (ok) => { close(); if (ok) openGate(trigger); });
+      });
       wrap.addEventListener("keydown", (e) => {
         e.stopPropagation();
         if (e.key === "Escape" || e.key === "Enter") { e.preventDefault(); skip(); }

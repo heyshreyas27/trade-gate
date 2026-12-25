@@ -15,12 +15,13 @@ function paintCounts() {
   chrome.storage.local.get({ log: [], skipped: {}, removed: {} }, ({ log, skipped, removed }) => {
     $("taken").textContent = log.filter((x) => x.date === today()).length;
     $("skipped").textContent = skipped[today()] || 0;
-    const last = tradeGateRemovable(log, removed);
-    $("undo").style.display = last ? "block" : "none";
-    if (last) $("undoHint").textContent = `${tradeGateDescribe(last)} · ${tradeGateRemovalsLeft(removed)} left today`;
+    const left = tradeGateRemovalsLeft(removed);
+    const any = tradeGateTodayTrades(log).length > 0;
+    $("undo").style.display = any && left > 0 ? "block" : "none";
+    $("undoHint").textContent = `Remove it in settings · ${left} removal(s) left today`;
   });
 }
 paintCounts();
-$("undoBtn").onclick = () => tradeGateRemoveLast(() => paintCounts());
+$("undoBtn").onclick = () => chrome.runtime.openOptionsPage();
 
 $("open").onclick = () => chrome.runtime.openOptionsPage();

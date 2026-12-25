@@ -96,20 +96,34 @@ class ChecklistOverlay(
         })
         card.addView(primaryButton("Close").apply { setOnClickListener { finish(false) } }, fullWidth())
 
-        // A failed order shouldn't lock the user out.
-        prefs.removableTrade()?.let { last ->
-            card.addView(ctx.label("Last trade didn't go through? Remove it", 14f, p.accent, true).apply {
-                gravity = Gravity.CENTER
-                setPadding(0, ctx.dp(14), 0, ctx.dp(2))
-                setOnClickListener {
-                    if (prefs.removeLastTrade()) {
-                        card.removeAllViews()
-                        card.gravity = Gravity.NO_GRAVITY
-                        buildChecklist(card, prefs.takenToday(), prefs.maxTradesPerDay)
-                    }
-                }
+        // A failed order shouldn't lock the user out: any of today's trades can be removed (3 a day).
+        val trades = prefs.todayTrades()
+        if (prefs.removalsLeftToday > 0 && trades.isNotEmpty()) {
+            card.addView(ctx.label("A trade didn't go through? Remove it:", 13f, p.muted).apply {
+                gravity = Gravity.CENTER; setPadding(0, ctx.dp(18), 0, ctx.dp(6))
             }, fullWidth())
-            card.addView(ctx.label("${prefs.describe(last)} · ${prefs.removalsLeftToday} removal(s) left today", 12f, p.muted).apply {
+            trades.reversed().take(6).forEach { (idx, t) ->
+                val row = LinearLayout(ctx).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    background = ctx.rounded(p.card, 10)
+                    setPadding(ctx.dp(12), ctx.dp(8), ctx.dp(8), ctx.dp(8))
+                }
+                row.addView(ctx.label(prefs.describe(t), 13f, p.text), LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+                row.addView(ctx.label("Remove", 13f, p.accent, true).apply {
+                    setPadding(ctx.dp(10), ctx.dp(6), ctx.dp(6), ctx.dp(6))
+                    setOnClickListener {
+                        if (prefs.removeTradeAt(idx)) {
+                            card.removeAllViews()
+                            card.gravity = Gravity.NO_GRAVITY
+                            val taken = prefs.takenToday(); val max = prefs.maxTradesPerDay
+                            if (taken >= max) buildLimit(card, taken, max) else buildChecklist(card, taken, max)
+                        }
+                    }
+                })
+                card.addView(row, fullWidth().apply { bottomMargin = ctx.dp(6) })
+            }
+            card.addView(ctx.label("${prefs.removalsLeftToday} removal(s) left today", 12f, p.muted).apply {
                 gravity = Gravity.CENTER
             }, fullWidth())
         }

@@ -191,20 +191,32 @@ class MainActivity : Activity() {
         tile(prefs.skippedToday(), "Skipped today", true)
         content.addView(row, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { bottomMargin = dp(12) })
 
-        // Remove a trade whose order didn't go through (latest only, within 10 min, 2 a day).
-        prefs.removableTrade()?.let { last ->
-            val box = panel("Last trade: ${prefs.describe(last)}",
-                "If the order failed or was rejected, remove it so it doesn't count. You can do this within 10 minutes, ${prefs.removalsLeftToday} more time(s) today.")
-            box.addView(button("Order didn't go through — remove it", false).apply {
-                setOnClickListener {
-                    AlertDialog.Builder(this@MainActivity)
-                        .setTitle("Remove this trade?")
-                        .setMessage("${prefs.describe(last)} will no longer count toward today's limit.")
-                        .setPositiveButton("Remove") { _, _ -> prefs.removeLastTrade(); render() }
-                        .setNegativeButton("Keep", null)
-                        .show()
+        // Today's trades: any of them can be removed if the order didn't go through (3 a day).
+        val trades = prefs.todayTrades()
+        if (trades.isNotEmpty()) {
+            val left = prefs.removalsLeftToday
+            val box = panel("Today's trades",
+                if (left > 0) "If an order failed or was rejected, remove it so it doesn't count. $left removal(s) left today."
+                else "You've used today's ${Prefs.REMOVALS_PER_DAY} removals. They reset tomorrow.")
+            trades.reversed().forEach { (idx, t) ->
+                val row = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    setPadding(0, dp(4), 0, dp(4))
                 }
-            }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+                row.addView(label(prefs.describe(t), 14f, p.text), LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+                if (left > 0) row.addView(button("Didn't go through", false).apply {
+                    setOnClickListener {
+                        AlertDialog.Builder(this@MainActivity)
+                            .setTitle("Remove this trade?")
+                            .setMessage("${prefs.describe(t)} will no longer count toward today's limit. ${left - 1} removal(s) will be left today.")
+                            .setPositiveButton("Remove") { _, _ -> prefs.removeTradeAt(idx); render() }
+                            .setNegativeButton("Keep", null)
+                            .show()
+                    }
+                })
+                box.addView(row)
+            }
         }
     }
 
