@@ -56,4 +56,6 @@ Shows the user's own trading-rule checklist before an order button on a broker w
 - I do not use or transfer user data for purposes unrelated to the item's single purpose
 - I do not use or transfer user data to determine creditworthiness or for lending purposes
 
-**Privacy policy URL:** a public link to PRIVACY.md. The GitHub repo is private, so publish PRIVACY.md somewhere public first (public repo, GitHub Pages, or a public gist).
+**Privacy policy URL:** https://github.com/heyshreyas27/trade-gate/blob/main/PRIVACY.md
+
+**Homepage / support URL:** https://github.com/heyshreyas27/trade-gate
