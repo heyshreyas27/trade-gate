@@ -1,0 +1,105 @@
+package com.heyshreyas.tradegate
+
+import android.content.Context
+import android.content.SharedPreferences
+import org.json.JSONArray
+import org.json.JSONObject
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+object Defaults {
+    val rules = listOf(
+        "This setup is in my written playbook",
+        "Higher timeframe trend agrees with this trade",
+        "Stop loss is decided before entry",
+        "Position size is within my risk limit",
+        "I'm not chasing a move that already ran (no FOMO)",
+        "I'm not revenge trading after a loss"
+    )
+    val quickRules = listOf(
+        "Stop loss is decided",
+        "Not chasing (no FOMO)",
+        "Not revenge trading"
+    )
+    val triggers = listOf(
+        "buy", "sell", "long", "short",
+        "buy / long", "sell / short",
+        "place order", "place buy order", "place sell order",
+        "submit order", "confirm order", "buy now", "sell now",
+        "swipe to buy", "swipe to sell", "slide to buy", "slide to sell"
+    )
+
+    /** Words in an app's name that mark it as a likely broker / exchange app (pre-selected on first run). */
+    val knownApps = listOf(
+        "dhan", "kite", "zerodha", "groww", "upstox", "angel", "delta", "tradingview", "fyers",
+        "5paisa", "icici", "sharekhan", "motilal", "kotak", "paytm money", "binance", "coindcx",
+        "wazirx", "mudrex", "bybit", "kucoin", "sensibull", "dhan"
+    )
+}
+
+/** All settings and the activity log, stored only on this phone. */
+class Prefs(ctx: Context) {
+    val sp: SharedPreferences = ctx.getSharedPreferences("tradegate", Context.MODE_PRIVATE)
+
+    var rules: List<String>
+        get() = list("rules", Defaults.rules)
+        set(v) = putList("rules", v)
+    var quickRules: List<String>
+        get() = list("quickRules", Defaults.quickRules)
+        set(v) = putList("quickRules", v)
+    var triggers: List<String>
+        get() = list("triggers", Defaults.triggers)
+        set(v) = putList("triggers", v)
+
+    var quickMode: Boolean
+        get() = sp.getBoolean("quickMode", false)
+        set(v) = sp.edit().putBoolean("quickMode", v).apply()
+    var delaySeconds: Int
+        get() = sp.getInt("delaySeconds", 5)
+        set(v) = sp.edit().putInt("delaySeconds", v).apply()
+    var quickDelaySeconds: Int
+        get() = sp.getInt("quickDelaySeconds", 2)
+        set(v) = sp.edit().putInt("quickDelaySeconds", v).apply()
+    var maxTradesPerDay: Int
+        get() = sp.getInt("maxTradesPerDay", 5)
+        set(v) = sp.edit().putInt("maxTradesPerDay", v).apply()
+
+    var packages: Set<String>
+        get() = sp.getStringSet("packages", null)?.toSet() ?: emptySet()
+        set(v) = sp.edit().putStringSet("packages", HashSet(v)).putBoolean("packagesChosen", true).apply()
+    val packagesChosen: Boolean get() = sp.getBoolean("packagesChosen", false)
+
+    private fun list(key: String, def: List<String>): List<String> =
+        sp.getString(key, null)?.split("\n")?.map { it.trim() }?.filter { it.isNotEmpty() } ?: def
+
+    private fun putList(key: String, v: List<String>) =
+        sp.edit().putString(key, v.map { it.trim() }.filter { it.isNotEmpty() }.joinToString("\n")).apply()
+
+    // ---------- activity ----------
+    fun today(): String = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+
+    private fun log(): JSONArray = try { JSONArray(sp.getString("log", "[]")) } catch (e: Exception) { JSONArray() }
+
+    fun takenToday(): Int {
+        val l = log(); val d = today(); var n = 0
+        for (i in 0 until l.length()) if (l.optJSONObject(i)?.optString("date") == d) n++
+        return n
+    }
+
+    fun addTrade(app: String, button: String) {
+        val l = log()
+        l.put(JSONObject()
+            .put("date", today())
+            .put("time", SimpleDateFormat("HH:mm:ss", Locale.US).format(Date()))
+            .put("app", app)
+            .put("button", button)
+            .put("mode", if (quickMode) "quick" else "full"))
+        val keep = JSONArray()
+        for (i in maxOf(0, l.length() - 3000) until l.length()) keep.put(l.get(i))
+        sp.edit().putString("log", keep.toString()).apply()
+    }
+
+    fun skippedToday(): Int = sp.getInt("skip_" + today(), 0)
+    fun addSkip() = sp.edit().putInt("skip_" + today(), skippedToday() + 1).apply()
+}

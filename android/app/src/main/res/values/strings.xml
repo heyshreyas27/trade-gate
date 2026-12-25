@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">Trade Gate</string>
+    <string name="service_summary">Shows your trading rules before Buy/Sell in the broker apps you choose.</string>
+    <string name="service_desc">Trade Gate places a checklist of your own trading rules over the Buy, Sell, Long and Short buttons in the broker apps you select. It reads only the button labels on screen in those apps, to find where to place the checklist. It never reads or changes your order details, account or login, and it sends nothing off your phone. After you tick every rule, it taps the button for you.</string>
+</resources>
