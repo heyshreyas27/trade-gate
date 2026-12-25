@@ -42,6 +42,9 @@ class GateService : AccessibilityService() {
     private var checklist: ChecklistOverlay? = null
     private var passUntil = 0L
     private var passPkg: String? = null
+    private var noButtonsSince = 0L
+
+    private fun endPass() { passPkg = null; passUntil = 0L; noButtonsSince = 0L }
     private var lastScan = 0L
     private var scanPending = false
 
@@ -100,10 +103,24 @@ class GateService : AccessibilityService() {
         val root = try { rootInActiveWindow } catch (e: Exception) { null }
         val pkg = root?.packageName?.toString()
         if (root == null || pkg == null || pkg !in prefs.packages) { clearShields(); return }
-        // One checklist covers the whole trade: after a confirm, the order screen's final button isn't gated again.
-        if (pkg == passPkg && SystemClock.uptimeMillis() < passUntil) { clearShields(); return }
         val found = mutableListOf<Pair<Target, AccessibilityNodeInfo>>()
         walk(root, 0, prefs.triggers.map { it.lowercase() }, pkg, found)
+        // One checklist covers one trade: after a confirm, the order screen's final button isn't gated
+        // again. The pass ends after PASS_MS, or as soon as no order button has been on screen for
+        // ~1 s (the user left the order screens), so the next stock asks again.
+        if (pkg == passPkg && SystemClock.uptimeMillis() < passUntil) {
+            val now = SystemClock.uptimeMillis()
+            if (found.isEmpty()) {
+                if (noButtonsSince == 0L) noButtonsSince = now
+                if (now - noButtonsSince >= 1000) { endPass() } else {
+                    handler.postDelayed({ requestScan() }, 1100)
+                    clearShields(); return
+                }
+            } else {
+                noButtonsSince = 0L
+                clearShields(); return
+            }
+        } else if (passPkg != null) endPass()
         showShields(dropSideSwitches(found.map { it.first }))
     }
 
@@ -239,6 +256,7 @@ class GateService : AccessibilityService() {
             if (confirmed) {
                 prefs.addTrade(app, t.label.uppercase())
                 passPkg = t.pkg
+                noButtonsSince = 0L
                 passUntil = SystemClock.uptimeMillis() + PASS_MS
                 handler.postDelayed({ replay(t) }, 200)
                 handler.postDelayed({ requestScan() }, PASS_MS + 200)
