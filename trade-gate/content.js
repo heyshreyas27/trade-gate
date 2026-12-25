@@ -183,7 +183,7 @@
   async function openGate(trigger) {
     gateOpen = true;
     const prevFocus = document.activeElement;
-    const { log = [], skipped = {} } = await getLocal({ log: [], skipped: {} });
+    const { log = [], skipped = {}, removed = {} } = await getLocal({ log: [], skipped: {}, removed: {} });
     const d = today();
     const tradesToday = log.filter((x) => x.date === d).length;
     const skippedToday = skipped[d] || 0;
@@ -226,15 +226,23 @@
       wrap.addEventListener(t, (e) => e.stopPropagation())
     );
 
+    // A failed order shouldn't lock the user out (latest trade, within 10 min, 2 a day).
+    const removable = tradeGateRemovable(log, removed);
+
     // ---- daily limit reached ----
     if (max > 0 && tradesToday >= max) {
       wrap.innerHTML = `<div class="box" role="alertdialog" aria-modal="true" aria-labelledby="tg-t">
         <div class="stop"><div class="big">✋</div>
         <h2 class="title" id="tg-t">Daily limit reached</h2>
         <p>You've taken ${tradesToday} of ${max} trades today. The best trade now is no trade.</p>
-        <button class="go" id="close"><span>Close</span></button></div></div>`;
+        <button class="go" id="close"><span>Close</span></button>
+        ${removable ? `<button class="skip" id="undo">Last trade didn't go through? Remove it</button>
+        <div class="hint">${esc(tradeGateDescribe(removable))} · ${tradeGateRemovalsLeft(removed)} removal(s) left today</div>` : ""}
+        </div></div>`;
       const b = root.getElementById("close");
       b.onclick = skip;
+      const u = root.getElementById("undo");
+      if (u) u.onclick = () => tradeGateRemoveLast((ok) => { close(); if (ok) openGate(trigger); });
       wrap.addEventListener("keydown", (e) => {
         e.stopPropagation();
         if (e.key === "Escape" || e.key === "Enter") { e.preventDefault(); skip(); }
@@ -327,7 +335,8 @@
         site: location.hostname,
         button: btnText,
         mode: quick ? "quick" : "full",
-        rules: rows.length
+        rules: rows.length,
+        ts: Date.now()
       });
       await setLocal({ log: cur.slice(-5000) });
       close();

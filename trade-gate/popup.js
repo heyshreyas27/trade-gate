@@ -11,9 +11,16 @@ chrome.storage.sync.get(TRADE_GATE_DEFAULTS, (S) => {
   $("mode").querySelectorAll("button").forEach((b) => (b.onclick = () => chrome.storage.sync.set({ mode: b.dataset.v }, () => paint(b.dataset.v))));
 });
 
-chrome.storage.local.get({ log: [], skipped: {} }, ({ log, skipped }) => {
-  $("taken").textContent = log.filter((x) => x.date === today()).length;
-  $("skipped").textContent = skipped[today()] || 0;
-});
+function paintCounts() {
+  chrome.storage.local.get({ log: [], skipped: {}, removed: {} }, ({ log, skipped, removed }) => {
+    $("taken").textContent = log.filter((x) => x.date === today()).length;
+    $("skipped").textContent = skipped[today()] || 0;
+    const last = tradeGateRemovable(log, removed);
+    $("undo").style.display = last ? "block" : "none";
+    if (last) $("undoHint").textContent = `${tradeGateDescribe(last)} · ${tradeGateRemovalsLeft(removed)} left today`;
+  });
+}
+paintCounts();
+$("undoBtn").onclick = () => tradeGateRemoveLast(() => paintCounts());
 
 $("open").onclick = () => chrome.runtime.openOptionsPage();

@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Trade Gate — Pre-Trade Checklist",
   "short_name": "Trade Gate",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Tick your trading rules before every Buy/Sell order. Stops FOMO and impulse trades on your broker's website.",
   "icons": {
     "16": "icons/icon16.png",
