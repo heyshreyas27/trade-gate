@@ -55,14 +55,10 @@ class GateService : AccessibilityService() {
         if (!::prefs.isInitialized || event == null) return
         if (event.packageName?.toString() == packageName) return
         when (event.eventType) {
-            // Screen switch, back, or scroll: the button has moved or gone. Drop shields at once,
-            // then look again once the new screen has settled.
+            // Screen switch, back, or scroll: the button may have moved or gone, so look again sooner.
             AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED,
             AccessibilityEvent.TYPE_WINDOWS_CHANGED,
-            AccessibilityEvent.TYPE_VIEW_SCROLLED -> {
-                clearShields()
-                requestScan(settleMs = 180)
-            }
+            AccessibilityEvent.TYPE_VIEW_SCROLLED -> requestScan(fast = true)
             else -> requestScan()
         }
     }
@@ -86,19 +82,17 @@ class GateService : AccessibilityService() {
 
     /**
      * Price ticks fire many events a second, so scans are throttled (max ~7 per second).
-     * settleMs > 0 restarts the wait, so a scan runs only after the screen stops changing.
+     * fast = a screen switch / back / scroll: scan within 50 ms instead.
      */
-    private fun requestScan(settleMs: Long = 0) {
+    private fun requestScan(fast: Boolean = false) {
         val throttle = maxOf(0L, 150L - (SystemClock.uptimeMillis() - lastScan))
-        if (settleMs > 0) {
+        val wait = if (fast) minOf(throttle, 50L) else throttle
+        if (scanPending) {
+            if (!fast) return
             handler.removeCallbacks(scanRunnable)
-            scanPending = true
-            handler.postDelayed(scanRunnable, maxOf(settleMs, throttle))
-            return
         }
-        if (scanPending) return
         scanPending = true
-        handler.postDelayed(scanRunnable, throttle)
+        handler.postDelayed(scanRunnable, wait)
     }
 
     private fun scan() {
@@ -110,7 +104,30 @@ class GateService : AccessibilityService() {
         if (pkg == passPkg && SystemClock.uptimeMillis() < passUntil) { clearShields(); return }
         val found = mutableListOf<Pair<Target, AccessibilityNodeInfo>>()
         walk(root, 0, prefs.triggers.map { it.lowercase() }, pkg, found)
-        showShields(found.map { it.first })
+        showShields(dropSideSwitches(found.map { it.first }))
+    }
+
+    private fun sideOf(label: String) = when {
+        label.startsWith("buy") || label.startsWith("long") -> 1
+        label.startsWith("sell") || label.startsWith("short") -> -1
+        else -> 0
+    }
+
+    /**
+     * A Buy|Sell (or Long|Short) pair side by side, with another order button further down the
+     * screen, is a side switch (e.g. TradingView's order panel), not two order buttons.
+     */
+    private fun dropSideSwitches(targets: List<Target>): List<Target> {
+        if (targets.size < 3) return targets
+        val drop = mutableSetOf<Target>()
+        for (a in targets) for (b in targets) {
+            if (a === b || sideOf(a.label) == 0 || sideOf(a.label) != -sideOf(b.label)) continue
+            val sameRow = kotlin.math.abs(a.bounds.centerY() - b.bounds.centerY()) < a.bounds.height() / 2
+            if (!sameRow) continue
+            val lowest = maxOf(a.bounds.bottom, b.bounds.bottom)
+            if (targets.any { it !== a && it !== b && it.bounds.top >= lowest }) { drop.add(a); drop.add(b) }
+        }
+        return targets.filter { it !in drop }
     }
 
     private fun labelOf(n: AccessibilityNodeInfo): String? =
@@ -176,19 +193,30 @@ class GateService : AccessibilityService() {
             }
         }
 
+    /** Moves existing shields in place (no flicker); adds or removes only what changed. */
     private fun showShields(targets: List<Target>) {
-        if (targets == shown && shields.size == targets.size) return
-        clearShields()
-        shown = targets
-        for (t in targets) {
-            val v = ShieldView(this, t.label.uppercase())
-            v.contentDescription = "Trade Gate: check your rules before ${t.label}"
-            v.setOnClickListener { openChecklist(t) }
-            try {
-                wm.addView(v, overlayParams(t.bounds.width(), t.bounds.height(), t.bounds.left, t.bounds.top, false))
-                shields.add(v)
-            } catch (e: Exception) { /* window not allowed right now */ }
+        if (targets == shown) return
+        while (shields.size > targets.size) {
+            val v = shields.removeAt(shields.size - 1)
+            try { wm.removeView(v) } catch (e: Exception) {}
         }
+        targets.forEachIndexed { i, t ->
+            val lp = overlayParams(t.bounds.width(), t.bounds.height(), t.bounds.left, t.bounds.top, false)
+            val v = shields.getOrNull(i) as? ShieldView
+            if (v != null) {
+                v.label = t.label.uppercase()
+                v.contentDescription = "Trade Gate: check your rules before ${t.label}"
+                v.setOnClickListener { openChecklist(t) }
+                v.invalidate()
+                try { wm.updateViewLayout(v, lp) } catch (e: Exception) {}
+            } else {
+                val nv = ShieldView(this, t.label.uppercase())
+                nv.contentDescription = "Trade Gate: check your rules before ${t.label}"
+                nv.setOnClickListener { openChecklist(t) }
+                try { wm.addView(nv, lp); shields.add(nv) } catch (e: Exception) { /* not allowed right now */ }
+            }
+        }
+        shown = targets
     }
 
     private fun clearShields() {
@@ -250,7 +278,7 @@ class GateService : AccessibilityService() {
 }
 
 /** Purple tint with a small lock badge, drawn over a broker's order button. */
-class ShieldView(ctx: Context, private val label: String) : View(ctx) {
+class ShieldView(ctx: Context, var label: String) : View(ctx) {
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x598B6FD6 }
     private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = 0xFF8B6FD6.toInt(); style = Paint.Style.STROKE; strokeWidth = ctx.dpf(2f)
