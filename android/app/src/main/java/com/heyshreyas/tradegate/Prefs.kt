@@ -116,10 +116,52 @@ class Prefs(ctx: Context) {
             .put("time", SimpleDateFormat("HH:mm:ss", Locale.US).format(Date()))
             .put("app", app)
             .put("button", button)
-            .put("mode", if (quickMode) "quick" else "full"))
+            .put("mode", if (quickMode) "quick" else "full")
+            .put("ts", System.currentTimeMillis()))
         val keep = JSONArray()
         for (i in maxOf(0, l.length() - 3000) until l.length()) keep.put(l.get(i))
         sp.edit().putString("log", keep.toString()).apply()
+    }
+
+    // ---------- removing a trade that didn't go through ----------
+    // Trade Gate can't see whether the broker accepted an order, so the user may remove their
+    // latest trade: only within 10 minutes of confirming it, and at most 2 times a day.
+
+    val removalsLeftToday: Int get() = 2 - sp.getInt("removed_" + today(), 0)
+
+    /** The latest trade, if it can still be removed. */
+    fun removableTrade(): JSONObject? {
+        if (removalsLeftToday <= 0) return null
+        val l = log()
+        if (l.length() == 0) return null
+        val last = l.optJSONObject(l.length() - 1) ?: return null
+        if (last.optString("date") != today()) return null
+        val ts = last.optLong("ts", 0L)
+        if (ts == 0L || System.currentTimeMillis() - ts > 10 * 60 * 1000L) return null
+        return last
+    }
+
+    fun removeLastTrade(): Boolean {
+        if (removableTrade() == null) return false
+        val l = log()
+        val keep = JSONArray()
+        for (i in 0 until l.length() - 1) keep.put(l.get(i))
+        sp.edit().putString("log", keep.toString())
+            .putInt("removed_" + today(), sp.getInt("removed_" + today(), 0) + 1).apply()
+        return true
+    }
+
+    fun describe(t: JSONObject): String =
+        "${t.optString("button")} in ${t.optString("app")} at ${t.optString("time").take(5)}"
+
+    /** Developer builds only: wipe today's trades, skips, removals and the limit-raise lock. */
+    fun resetToday() {
+        val d = today()
+        val l = log()
+        val keep = JSONArray()
+        for (i in 0 until l.length()) l.optJSONObject(i)?.let { if (it.optString("date") != d) keep.put(it) }
+        sp.edit().putString("log", keep.toString())
+            .remove("skip_$d").remove("removed_$d").remove("limitRaised_$d").apply()
     }
 
     fun skippedToday(): Int = sp.getInt("skip_" + today(), 0)

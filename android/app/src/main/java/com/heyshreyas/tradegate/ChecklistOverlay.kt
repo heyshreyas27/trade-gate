@@ -95,6 +95,24 @@ class ChecklistOverlay(
             gravity = Gravity.CENTER; setPadding(0, ctx.dp(8), 0, ctx.dp(18))
         })
         card.addView(primaryButton("Close").apply { setOnClickListener { finish(false) } }, fullWidth())
+
+        // A failed order shouldn't lock the user out.
+        prefs.removableTrade()?.let { last ->
+            card.addView(ctx.label("Last trade didn't go through? Remove it", 14f, p.accent, true).apply {
+                gravity = Gravity.CENTER
+                setPadding(0, ctx.dp(14), 0, ctx.dp(2))
+                setOnClickListener {
+                    if (prefs.removeLastTrade()) {
+                        card.removeAllViews()
+                        card.gravity = Gravity.NO_GRAVITY
+                        buildChecklist(card, prefs.takenToday(), prefs.maxTradesPerDay)
+                    }
+                }
+            }, fullWidth())
+            card.addView(ctx.label("${prefs.describe(last)} · ${prefs.removalsLeftToday} removal(s) left today", 12f, p.muted).apply {
+                gravity = Gravity.CENTER
+            }, fullWidth())
+        }
     }
 
     // ---------- checklist ----------

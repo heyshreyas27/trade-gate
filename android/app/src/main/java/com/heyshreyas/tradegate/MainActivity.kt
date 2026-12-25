@@ -77,6 +77,7 @@ class MainActivity : Activity() {
         rulesCard("Quick checklist rules", "Keep it to 2–4 rules you can tick in a second.",
             { prefs.quickRules }, { prefs.quickRules = it })
         advancedCard()
+        if (BuildConfig.DEBUG) developerCard()
         content.addView(label(
             "Trade Gate reads only button labels in the apps you choose. Your rules and log stay on this phone. Nothing is sent anywhere.",
             12f, p.muted
@@ -189,6 +190,22 @@ class MainActivity : Activity() {
         tile(prefs.takenToday(), "Taken today (limit $max)", false)
         tile(prefs.skippedToday(), "Skipped today", true)
         content.addView(row, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { bottomMargin = dp(12) })
+
+        // Remove a trade whose order didn't go through (latest only, within 10 min, 2 a day).
+        prefs.removableTrade()?.let { last ->
+            val box = panel("Last trade: ${prefs.describe(last)}",
+                "If the order failed or was rejected, remove it so it doesn't count. You can do this within 10 minutes, ${prefs.removalsLeftToday} more time(s) today.")
+            box.addView(button("Order didn't go through — remove it", false).apply {
+                setOnClickListener {
+                    AlertDialog.Builder(this@MainActivity)
+                        .setTitle("Remove this trade?")
+                        .setMessage("${prefs.describe(last)} will no longer count toward today's limit.")
+                        .setPositiveButton("Remove") { _, _ -> prefs.removeLastTrade(); render() }
+                        .setNegativeButton("Keep", null)
+                        .show()
+                }
+            }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+        }
     }
 
     private fun launcherApps(): List<ResolveInfo> {
@@ -352,6 +369,22 @@ class MainActivity : Activity() {
                 render()
             }
         }, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { topMargin = dp(4) })
+    }
+
+    /** Shown only in debug builds (installed from the laptop). Release builds don't include it. */
+    private fun developerCard() {
+        val box = panel("Developer tools", "Only in builds installed from your laptop. Normal users never see this.")
+        box.addView(button("Reset today's trades, skips and limit lock", false).apply {
+            setTextColor(p.danger)
+            setOnClickListener {
+                AlertDialog.Builder(this@MainActivity)
+                    .setTitle("Reset today?")
+                    .setMessage("Clears today's trades, skipped count, removals and the once-a-day limit raise. Rules, apps and settings are kept.")
+                    .setPositiveButton("Reset") { _, _ -> prefs.resetToday(); render() }
+                    .setNegativeButton("Cancel", null)
+                    .show()
+            }
+        }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
     }
 
     private fun advancedCard() {
