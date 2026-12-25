@@ -54,7 +54,17 @@ class GateService : AccessibilityService() {
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (!::prefs.isInitialized || event == null) return
         if (event.packageName?.toString() == packageName) return
-        requestScan()
+        when (event.eventType) {
+            // Screen switch, back, or scroll: the button has moved or gone. Drop shields at once,
+            // then look again once the new screen has settled.
+            AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED,
+            AccessibilityEvent.TYPE_WINDOWS_CHANGED,
+            AccessibilityEvent.TYPE_VIEW_SCROLLED -> {
+                clearShields()
+                requestScan(settleMs = 180)
+            }
+            else -> requestScan()
+        }
     }
 
     override fun onInterrupt() {}
@@ -68,16 +78,27 @@ class GateService : AccessibilityService() {
 
     // ---------- scanning ----------
 
-    /** Price ticks fire many events a second, so scans are throttled to ~4 per second. */
-    private fun requestScan() {
+    private val scanRunnable = Runnable {
+        scanPending = false
+        lastScan = SystemClock.uptimeMillis()
+        scan()
+    }
+
+    /**
+     * Price ticks fire many events a second, so scans are throttled (max ~7 per second).
+     * settleMs > 0 restarts the wait, so a scan runs only after the screen stops changing.
+     */
+    private fun requestScan(settleMs: Long = 0) {
+        val throttle = maxOf(0L, 150L - (SystemClock.uptimeMillis() - lastScan))
+        if (settleMs > 0) {
+            handler.removeCallbacks(scanRunnable)
+            scanPending = true
+            handler.postDelayed(scanRunnable, maxOf(settleMs, throttle))
+            return
+        }
         if (scanPending) return
         scanPending = true
-        val wait = maxOf(0L, 250L - (SystemClock.uptimeMillis() - lastScan))
-        handler.postDelayed({
-            scanPending = false
-            lastScan = SystemClock.uptimeMillis()
-            scan()
-        }, wait)
+        handler.postDelayed(scanRunnable, throttle)
     }
 
     private fun scan() {
