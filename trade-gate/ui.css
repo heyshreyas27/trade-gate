@@ -63,3 +63,4 @@ details[open] summary::after { content: "▴"; }
 .toast { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%) translateY(20px); opacity: 0; background: var(--text); color: var(--bg);
   padding: 9px 16px; border-radius: 10px; font-weight: 600; font-size: 13px; transition: all .2s; pointer-events: none; }
 .toast.show { opacity: 1; transform: translateX(-50%); }
+img.logo { background: none; border-radius: 0; }

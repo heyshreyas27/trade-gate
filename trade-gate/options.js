@@ -88,13 +88,52 @@ document.querySelectorAll("[data-add]").forEach((b) => {
 
 // ---------- plain fields ----------
 const NUM = ["delaySeconds", "quickDelaySeconds", "maxTradesPerDay"];
-const TEXT = ["sites", "triggers"];
+const TEXT = ["triggers"];
 function fields() {
   NUM.forEach((k) => { $(k).value = S[k]; $(k).onchange = () => save({ [k]: Math.max(0, Number($(k).value) || 0) }); });
   TEXT.forEach((k) => { $(k).value = S[k]; $(k).onchange = () => save({ [k]: $(k).value }); });
+  $("sites").value = S.sites;
   $("allSites").checked = !!S.allSites;
-  $("allSites").onchange = () => save({ allSites: $("allSites").checked });
+  $("allSites").onchange = async () => {
+    const on = $("allSites").checked;
+    const ok = await syncAccess(S.sites, on);
+    if (!ok) { $("allSites").checked = !on; return toast("Permission not granted"); }
+    save({ allSites: on });
+  };
 }
+
+// ---------- site access ----------
+// Built-in brokers are covered by the manifest. Any other site needs Chrome's permission,
+// then the gate script is registered for it.
+const BUILTIN = lines(D.sites).map((d) => d.toLowerCase());
+const cleanDomain = (d) => d.toLowerCase().replace(/^https?:\/\//, "").replace(/^\*\./, "").split("/")[0].trim();
+function extraOrigins(sites, all) {
+  if (all) return ["<all_urls>"];
+  const extra = [...new Set(lines(sites).map(cleanDomain).filter((d) => d && !BUILTIN.includes(d)))];
+  return extra.flatMap((d) => [`https://${d}/*`, `https://*.${d}/*`]);
+}
+async function syncAccess(sites, all) {
+  const origins = extraOrigins(sites, all);
+  if (origins.length) {
+    // Must be the first await, so it still counts as part of the click.
+    const ok = await chrome.permissions.request({ origins });
+    if (!ok) return false;
+  }
+  try { await chrome.scripting.unregisterContentScripts({ ids: ["tg-extra"] }); } catch {}
+  if (origins.length) {
+    await chrome.scripting.registerContentScripts([{
+      id: "tg-extra", matches: origins, js: ["defaults.js", "content.js"], runAt: "document_start", allFrames: true
+    }]);
+  }
+  return true;
+}
+$("saveSites").onclick = async () => {
+  const sites = lines($("sites").value).map(cleanDomain).filter(Boolean).join("\n");
+  const ok = await syncAccess(sites, S.allSites);
+  if (!ok) return toast("Permission not granted — new sites not saved");
+  $("sites").value = sites;
+  save({ sites });
+};
 
 function renderAll() {
   applyTheme();
@@ -109,7 +148,12 @@ chrome.storage.sync.get(D, (s) => { S = s; renderAll(); });
 
 $("reset").onclick = () => {
   if (!confirm("Reset all settings to defaults? Your activity log is kept.")) return;
-  chrome.storage.sync.set(D, () => { S = Object.assign({}, D); renderAll(); toast("Reset to defaults"); });
+  chrome.storage.sync.set(D, async () => {
+    S = Object.assign({}, D);
+    try { await chrome.scripting.unregisterContentScripts({ ids: ["tg-extra"] }); } catch {}
+    renderAll();
+    toast("Reset to defaults");
+  });
 };
 
 // ---------- activity ----------

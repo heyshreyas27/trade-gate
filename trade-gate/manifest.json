@@ -1,15 +1,59 @@
 {
   "manifest_version": 3,
   "name": "Trade Gate — Pre-Trade Checklist",
-  "version": "0.2.0",
-  "description": "Stops every Buy/Sell click until you confirm your trading rules.",
-  "permissions": ["storage"],
+  "short_name": "Trade Gate",
+  "version": "0.3.0",
+  "description": "Tick your trading rules before every Buy/Sell order. Stops FOMO and impulse trades on your broker's website.",
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "permissions": [
+    "storage",
+    "scripting"
+  ],
+  "optional_host_permissions": [
+    "<all_urls>"
+  ],
   "options_page": "options.html",
-  "action": { "default_title": "Trade Gate settings", "default_popup": "popup.html" },
+  "action": {
+    "default_title": "Trade Gate",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png"
+    }
+  },
   "content_scripts": [
     {
-      "matches": ["<all_urls>"],
-      "js": ["defaults.js", "content.js"],
+      "matches": [
+        "https://kite.zerodha.com/*",
+        "https://*.kite.zerodha.com/*",
+        "https://upstox.com/*",
+        "https://*.upstox.com/*",
+        "https://groww.in/*",
+        "https://*.groww.in/*",
+        "https://dhan.co/*",
+        "https://*.dhan.co/*",
+        "https://angelone.in/*",
+        "https://*.angelone.in/*",
+        "https://fyers.in/*",
+        "https://*.fyers.in/*",
+        "https://5paisa.com/*",
+        "https://*.5paisa.com/*",
+        "https://icicidirect.com/*",
+        "https://*.icicidirect.com/*",
+        "https://tradingview.com/*",
+        "https://*.tradingview.com/*",
+        "https://delta.exchange/*",
+        "https://*.delta.exchange/*"
+      ],
+      "js": [
+        "defaults.js",
+        "content.js"
+      ],
       "run_at": "document_start",
       "all_frames": true
     }

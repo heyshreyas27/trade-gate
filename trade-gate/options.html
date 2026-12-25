@@ -13,7 +13,7 @@
 <body>
 <main>
   <header>
-    <div class="brand"><div class="logo">✓</div><div><h1>Trade Gate</h1><div class="muted small">Your rules, before every order. Changes save automatically.</div></div></div>
+    <div class="brand"><img class="logo" src="icons/icon48.png" alt=""><div><h1>Trade Gate</h1><div class="muted small">Your rules, before every order. Changes save automatically.</div></div></div>
     <div class="seg" id="theme" role="radiogroup" aria-label="Theme">
       <button data-v="auto">Auto</button><button data-v="dark">Dark</button><button data-v="light">Light</button>
     </div>
@@ -68,6 +68,8 @@
       <div style="margin-top:14px">
         <label class="lbl" for="sites">Broker websites (one domain per line)</label>
         <textarea id="sites"></textarea>
+        <div class="row" style="margin-top:8px"><button class="primary" id="saveSites">Save brokers</button>
+          <span class="muted small">New sites ask Chrome for permission once.</span></div>
         <label class="check"><input type="checkbox" id="allSites"> Run on every website (catches shopping "Buy" buttons too)</label>
         <label class="lbl" for="triggers" style="margin-top:16px">Button text that opens the gate (one per line)</label>
         <textarea id="triggers"></textarea>
