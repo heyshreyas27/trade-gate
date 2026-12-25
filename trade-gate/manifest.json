@@ -1,0 +1,17 @@
+{
+  "manifest_version": 3,
+  "name": "Trade Gate — Pre-Trade Checklist",
+  "version": "0.2.0",
+  "description": "Stops every Buy/Sell click until you confirm your trading rules.",
+  "permissions": ["storage"],
+  "options_page": "options.html",
+  "action": { "default_title": "Trade Gate settings", "default_popup": "popup.html" },
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["defaults.js", "content.js"],
+      "run_at": "document_start",
+      "all_frames": true
+    }
+  ]
+}

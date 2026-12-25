@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trade Gate — Settings</title>
+<link rel="stylesheet" href="ui.css">
+<style>
+  main { max-width: 760px; margin: 0 auto; padding: 28px 20px 60px; }
+  header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; gap: 12px; flex-wrap: wrap; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="brand"><div class="logo">✓</div><div><h1>Trade Gate</h1><div class="muted small">Your rules, before every order. Changes save automatically.</div></div></div>
+    <div class="seg" id="theme" role="radiogroup" aria-label="Theme">
+      <button data-v="auto">Auto</button><button data-v="dark">Dark</button><button data-v="light">Light</button>
+    </div>
+  </header>
+
+  <section class="panel">
+    <div class="panel-head">
+      <div><h2>Checklist mode</h2><div class="muted small">Full for normal trading. Quick for scalping when seconds matter.</div></div>
+      <div class="seg" id="mode" role="radiogroup" aria-label="Checklist mode">
+        <button data-v="full">Full</button><button data-v="quick">Quick</button>
+      </div>
+    </div>
+    <div class="grid3">
+      <div><label class="lbl" for="delaySeconds">Full mode wait (sec)</label><input type="number" id="delaySeconds" min="0" max="120"></div>
+      <div><label class="lbl" for="quickDelaySeconds">Quick mode wait (sec)</label><input type="number" id="quickDelaySeconds" min="0" max="60"></div>
+      <div><label class="lbl" for="maxTradesPerDay">Max trades per day (0 = off)</label><input type="number" id="maxTradesPerDay" min="0" max="500"></div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head"><div><h2>Full checklist rules</h2><div class="muted small">Every rule must be ticked before the order is sent.</div></div></div>
+    <div class="rlist" id="rules"></div>
+    <button class="add" data-add="rules">+ Add rule</button>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head"><div><h2>Quick checklist rules</h2><div class="muted small">Keep it to 2–4 rules you can tick in a second.</div></div></div>
+    <div class="rlist" id="quickRules"></div>
+    <button class="add" data-add="quickRules">+ Add rule</button>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head">
+      <div><h2>Activity</h2><div class="muted small">Every order that passed the gate, and every trade you skipped.</div></div>
+      <div class="row"><button id="export">Export CSV</button><button class="ghost danger" id="clear">Clear</button></div>
+    </div>
+    <div class="stats">
+      <div class="stat"><b id="sTaken">0</b><span>Taken today</span></div>
+      <div class="stat"><b id="sSkipped">0</b><span>Skipped today</span></div>
+      <div class="stat"><b id="sAll">0</b><span>Skipped all time</span></div>
+    </div>
+    <div style="overflow:auto;margin-top:12px"><table>
+      <thead><tr><th>Date</th><th>Time</th><th>Order</th><th>Site</th><th>Mode</th></tr></thead>
+      <tbody id="log"></tbody>
+    </table></div>
+    <div class="muted small" id="empty" style="padding:10px 8px">No trades yet.</div>
+  </section>
+
+  <section class="panel">
+    <details>
+      <summary>Advanced: brokers and buttons</summary>
+      <div style="margin-top:14px">
+        <label class="lbl" for="sites">Broker websites (one domain per line)</label>
+        <textarea id="sites"></textarea>
+        <label class="check"><input type="checkbox" id="allSites"> Run on every website (catches shopping "Buy" buttons too)</label>
+        <label class="lbl" for="triggers" style="margin-top:16px">Button text that opens the gate (one per line)</label>
+        <textarea id="triggers"></textarea>
+        <div class="muted small" style="margin-top:6px">Matches a button whose text is exactly this, or starts with it ("buy" matches "Buy 50 qty"). Keep exit / square-off buttons out so you can always exit fast.</div>
+        <div class="row" style="margin-top:14px"><button class="ghost danger" id="reset">Reset all settings to defaults</button></div>
+      </div>
+    </details>
+  </section>
+</main>
+<div class="toast" id="toast">Saved</div>
+<script src="defaults.js"></script>
+<script src="options.js"></script>
+</body>
+</html>
