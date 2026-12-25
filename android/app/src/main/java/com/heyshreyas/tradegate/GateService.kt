@@ -295,39 +295,22 @@ class GateService : AccessibilityService() {
     }
 }
 
-/** Purple tint with a small lock badge, drawn over a broker's order button. */
+/**
+ * A purple outline drawn around a broker's order button. It's see-through, so the button's own
+ * text stays visible, but it catches the tap and opens the checklist.
+ */
 class ShieldView(ctx: Context, var label: String) : View(ctx) {
-    private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x598B6FD6 }
     private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = 0xFF8B6FD6.toInt(); style = Paint.Style.STROKE; strokeWidth = ctx.dpf(2f)
-    }
-    private val badge = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF8B6FD6.toInt() }
-    private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = 0xFFFFFFFF.toInt(); textSize = ctx.dpf(11f); textAlign = Paint.Align.CENTER
-        typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
+        color = 0xFF8B6FD6.toInt(); style = Paint.Style.STROKE; strokeWidth = ctx.dpf(3f)
     }
     private val r = RectF()
 
     init { isClickable = true }
 
     override fun onDraw(c: Canvas) {
-        val inset = context.dpf(1f)
+        val inset = stroke.strokeWidth / 2
         r.set(inset, inset, width - inset, height - inset)
         val radius = minOf(context.dpf(10f), height / 2f)
-        c.drawRoundRect(r, radius, radius, fill)
         c.drawRoundRect(r, radius, radius, stroke)
-        val name = label.take(14)
-        val text = when {
-            textPaint.measureText("🔒 $name") + context.dpf(24f) < width -> "🔒 $name"
-            else -> "🔒"
-        }
-        val tw = textPaint.measureText(text) + context.dpf(14f)
-        val th = context.dpf(20f)
-        if (height >= th) {
-            val cx = width / 2f; val cy = height / 2f
-            r.set(cx - tw / 2, cy - th / 2, cx + tw / 2, cy + th / 2)
-            c.drawRoundRect(r, th / 2, th / 2, badge)
-            c.drawText(text, cx, cy - (textPaint.descent() + textPaint.ascent()) / 2, textPaint)
-        }
     }
 }

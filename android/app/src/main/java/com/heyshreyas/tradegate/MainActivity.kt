@@ -186,7 +186,7 @@ class MainActivity : Activity() {
             row.addView(t, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply { if (!end) rightMargin = dp(10) })
         }
         val max = prefs.maxTradesPerDay
-        tile(prefs.takenToday(), if (max > 0) "Taken today (limit $max)" else "Taken today", false)
+        tile(prefs.takenToday(), "Taken today (limit $max)", false)
         tile(prefs.skippedToday(), "Skipped today", true)
         content.addView(row, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { bottomMargin = dp(12) })
     }
@@ -268,7 +268,60 @@ class MainActivity : Activity() {
         }
         number("Full mode wait (seconds)", prefs.delaySeconds) { prefs.delaySeconds = it }
         number("Quick mode wait (seconds)", prefs.quickDelaySeconds) { prefs.quickDelaySeconds = it }
-        number("Max trades per day (0 = off)", prefs.maxTradesPerDay) { prefs.maxTradesPerDay = it }
+        limitRow(box)
+    }
+
+    /** Daily limit: 1..10. Lower any time; raise once a day, via a dialog (not a live text box). */
+    private fun limitRow(box: LinearLayout) {
+        box.addView(label("Max trades per day", 12f, p.muted).apply { setPadding(0, 0, 0, dp(4)) })
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            background = rounded(p.card, 10, p.line)
+            setPadding(dp(12), dp(8), dp(8), dp(8))
+        }
+        val note = if (prefs.raisedToday) "Raised today · lower any time" else "Raise once a day · lower any time"
+        val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        col.addView(label("${prefs.maxTradesPerDay} trades", 15f, p.text, true))
+        col.addView(label(note, 12f, p.muted))
+        row.addView(col, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+        row.addView(button("Change", false).apply { setOnClickListener { showLimitDialog() } })
+        box.addView(row, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+    }
+
+    private fun showLimitDialog() {
+        val cur = prefs.maxTradesPerDay
+        val canRaise = !prefs.raisedToday && cur < Prefs.MAX_LIMIT
+        val options = (1..Prefs.MAX_LIMIT).filter { canRaise || it <= cur }
+        val labels = options.map { n ->
+            when {
+                n == cur -> "$n trades (current)"
+                n > cur -> "$n trades  ↑ uses today's raise"
+                else -> "$n trades"
+            }
+        }.toTypedArray()
+        AlertDialog.Builder(this)
+            .setTitle(if (prefs.raisedToday) "Max trades per day (raised today: lower only)" else "Max trades per day")
+            .setSingleChoiceItems(labels, options.indexOf(cur)) { dialog, which ->
+                val n = options[which]
+                dialog.dismiss()
+                if (n > cur) {
+                    AlertDialog.Builder(this)
+                        .setTitle("Raise to $n trades today?")
+                        .setMessage("You can raise your limit only once a day. After this, it's locked until tomorrow. Lowering it is always allowed.")
+                        .setPositiveButton("Raise to $n") { _, _ -> applyLimit(n) }
+                        .setNegativeButton("Keep $cur", null)
+                        .show()
+                } else applyLimit(n)
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun applyLimit(n: Int) {
+        val err = prefs.changeLimit(n)
+        if (err != null) AlertDialog.Builder(this).setMessage(err).setPositiveButton("OK", null).show()
+        render()
     }
 
     private fun rulesCard(title: String, desc: String, get: () -> List<String>, set: (List<String>) -> Unit) {

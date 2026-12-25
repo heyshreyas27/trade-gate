@@ -61,9 +61,31 @@ class Prefs(ctx: Context) {
     var quickDelaySeconds: Int
         get() = sp.getInt("quickDelaySeconds", 2)
         set(v) = sp.edit().putInt("quickDelaySeconds", v).apply()
-    var maxTradesPerDay: Int
-        get() = sp.getInt("maxTradesPerDay", 5)
-        set(v) = sp.edit().putInt("maxTradesPerDay", v).apply()
+    /** Always 1..MAX_LIMIT. Use changeLimit() to change it, so the once-a-day raise rule applies. */
+    val maxTradesPerDay: Int
+        get() = sp.getInt("maxTradesPerDay", 5).coerceIn(1, MAX_LIMIT)
+
+    val raisedToday: Boolean get() = sp.getBoolean("limitRaised_" + today(), false)
+
+    /**
+     * Lowering the daily limit is always allowed. Raising it is allowed once per day, never above
+     * MAX_LIMIT. Returns null on success, or a message saying why not.
+     */
+    fun changeLimit(newLimit: Int): String? {
+        if (newLimit < 1) return "The limit must be at least 1 trade a day."
+        if (newLimit > MAX_LIMIT) return "The limit can't be more than $MAX_LIMIT trades a day."
+        val cur = maxTradesPerDay
+        if (newLimit == cur) return null
+        if (newLimit > cur) {
+            if (raisedToday) return "You've already raised your limit today. You can raise it again tomorrow."
+            sp.edit().putInt("maxTradesPerDay", newLimit).putBoolean("limitRaised_" + today(), true).apply()
+        } else {
+            sp.edit().putInt("maxTradesPerDay", newLimit).apply()
+        }
+        return null
+    }
+
+    companion object { const val MAX_LIMIT = 10 }
 
     var packages: Set<String>
         get() = sp.getStringSet("packages", null)?.toSet() ?: emptySet()

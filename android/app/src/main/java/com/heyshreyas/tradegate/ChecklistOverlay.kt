@@ -63,7 +63,7 @@ class ChecklistOverlay(
 
         val max = prefs.maxTradesPerDay
         val taken = prefs.takenToday()
-        if (max in 1..taken) buildLimit(card, taken, max) else buildChecklist(card, taken, max)
+        if (taken >= max) buildLimit(card, taken, max) else buildChecklist(card, taken, max)
 
         root = frame
         wm.addView(frame, params)
@@ -89,7 +89,9 @@ class ChecklistOverlay(
         card.addView(ctx.label("Daily limit reached", 18f, p.text, true).apply {
             gravity = Gravity.CENTER; setPadding(0, ctx.dp(10), 0, 0)
         })
-        card.addView(ctx.label("You've taken $taken of $max trades today. The best trade now is no trade.", 14f, p.muted).apply {
+        val more = if (prefs.raisedToday || max >= Prefs.MAX_LIMIT) " You've used today's limit change."
+            else " If you really need to, you can raise your limit once today in the Trade Gate app."
+        card.addView(ctx.label("You've taken $taken of $max trades today. The best trade now is no trade.$more", 14f, p.muted).apply {
             gravity = Gravity.CENTER; setPadding(0, ctx.dp(8), 0, ctx.dp(18))
         })
         card.addView(primaryButton("Close").apply { setOnClickListener { finish(false) } }, fullWidth())
@@ -143,7 +145,7 @@ class ChecklistOverlay(
 
         // Stats
         val meta = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
-        meta.addView(ctx.label("Trades today: $taken" + (if (max > 0) " / $max" else ""), 12f, p.muted),
+        meta.addView(ctx.label("Trades today: $taken / $max", 12f, p.muted),
             LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
         meta.addView(ctx.label("Skipped today: ${prefs.skippedToday()}", 12f, p.muted))
         card.addView(meta, fullWidth().apply { topMargin = ctx.dp(4) })
