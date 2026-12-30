@@ -72,4 +72,4 @@ So I built a Chrome extension that shows my rules before every Buy/Sell order. T
 Free. Link below.
 ```
 
-**First comment (all platforms):** the Chrome Web Store link, once it's approved. Until then: https://github.com/heyshreyas27/trade-gate
+**First comment (LinkedIn, X, YouTube) and your Instagram bio link:** https://chromewebstore.google.com/detail/jemalebdhdohjcllblhdgiliedgapenk
